@@ -1,0 +1,25 @@
+---
+- name: Deploy LoyaltyFlow API
+  hosts: app_servers
+  become: true
+
+  vars:
+    image_repo: yourdockerhubuser/loyaltyflow   # TODO: update before use
+    image_tag: "{{ image_tag | default('latest') }}"
+    container_name: loyaltyflow_api
+    app_port: 8000
+    app_dir: /opt/loyaltyflow
+
+    # These should come from Ansible Vault / Jenkins credentials in real
+    # use, not committed here as plain vars. Left as placeholders so the
+    # playbook is runnable end-to-end once you supply real values via
+    # --extra-vars or a vault file.
+    db_user: "{{ vault_db_user | default('loyaltyflow') }}"
+    db_password: "{{ vault_db_password | default('changeme') }}"
+    db_host: "{{ vault_db_host | default('localhost') }}"
+    db_name: "{{ vault_db_name | default('loyaltyflow') }}"
+    docker_username: "{{ vault_docker_username | default(omit) }}"
+    docker_password: "{{ vault_docker_password | default(omit) }}"
+
+  roles:
+    - app

@@ -1,0 +1,84 @@
+---
+- name: Install Docker prerequisites
+  apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+    state: present
+    update_cache: true
+
+- name: Add Docker GPG key
+  apt_key:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    state: present
+
+- name: Add Docker repository
+  apt_repository:
+    repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+    state: present
+
+- name: Install Docker Engine and CLI
+  apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+    state: present
+    update_cache: true
+
+- name: Ensure Docker service is running and enabled
+  service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Install Python Docker SDK (required by community.docker modules)
+  pip:
+    name: docker
+    state: present
+
+- name: Ensure app directory exists
+  file:
+    path: "{{ app_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Write environment file for the container
+  template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    mode: "0600"
+
+- name: Log in to Docker registry
+  community.docker.docker_login:
+    username: "{{ docker_username }}"
+    password: "{{ docker_password }}"
+  no_log: true
+  when: docker_username is defined and docker_password is defined
+
+- name: Pull the LoyaltyFlow image
+  community.docker.docker_image:
+    name: "{{ image_repo }}:{{ image_tag }}"
+    source: pull
+
+- name: Run database migrations
+  community.docker.docker_container:
+    name: loyaltyflow_migrate
+    image: "{{ image_repo }}:{{ image_tag }}"
+    env_file: "{{ app_dir }}/.env"
+    command: alembic upgrade head
+    detach: false
+    cleanup: true
+
+- name: Ensure LoyaltyFlow container is running with the latest image
+  community.docker.docker_container:
+    name: "{{ container_name }}"
+    image: "{{ image_repo }}:{{ image_tag }}"
+    state: started
+    restart_policy: always
+    recreate: true
+    env_file: "{{ app_dir }}/.env"
+    ports:
+      - "80:{{ app_port }}"
